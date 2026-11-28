@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>신뢰성 분석 – 네바다 차트 · 와이블</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b2430;--mute:#66717e;--line:#e2e6eb;--acc:#2563eb;--acc2:#e8631a;--soft:#eef3ff;--warn:#fff6e5;--warnink:#8a5a00;--hatch:#eceff3}
+@media (prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1a2029;--ink:#e6eaef;--mute:#9aa5b1;--line:#2b343f;--acc:#7aa7ff;--acc2:#ff9a5c;--soft:#1f2a3d;--warn:#2d2614;--warnink:#f0c36a;--hatch:#232b36}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px;line-height:1.5}
+.wrap{max-width:820px;margin:0 auto;padding:14px 12px 40px}
+h1{font-size:19px;margin:6px 0 2px}
+.sub{color:var(--mute);font-size:13px;margin:0 0 10px}
+.flow{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+.flow button{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer}
+.flow button b{color:var(--acc);margin-right:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+h3{font-size:13.5px;margin:12px 0 4px}
+.num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px;flex:0 0 22px}
+.hint{color:var(--mute);font-size:12.5px;margin:4px 0 8px}
+textarea{width:100%;min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.4;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:var(--ink);resize:vertical;white-space:pre;overflow:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.row label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px;flex:1 1 110px}
+.row input,.row select{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:7px 9px;font-size:15px;width:100%}
+.hide{display:none!important}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:8px 12px;font-size:13.5px;cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.tw{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 7px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:var(--soft);font-weight:600;color:var(--ink);position:sticky;top:0;z-index:2}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:1}
+th:first-child{background:var(--soft);z-index:3}
+td.na{background:repeating-linear-gradient(45deg,var(--hatch),var(--hatch) 4px,transparent 4px,transparent 8px)}
+td.z{color:var(--mute)}
+td.hit{font-weight:600;color:var(--acc2)}
+tr.sum td{background:var(--soft);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media (min-width:600px){.grid{grid-template-columns:repeat(3,1fr)}}
+.stat{background:var(--soft);border-radius:10px;padding:10px}
+.stat .k{font-size:12px;color:var(--mute)}
+.stat .v{font-size:20px;font-weight:700}
+.stat .c{font-size:11.5px;color:var(--mute)}
+.warn{background:var(--warn);color:var(--warnink);border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0}
+.info{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0}
+.interp li{margin:5px 0}
+svg text{fill:var(--mute);font-size:11px}
+svg .grd{stroke:var(--line);stroke-width:1}
+svg .axt{fill:var(--ink);font-size:11.5px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:4px}
+.legend i{display:inline-block;width:18px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:5px}
+.small{font-size:12px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>신뢰성 분석 · 네바다 차트 → 와이블</h1>
+<p class="sub">차량 판매량과 RO(수리) 정보를 넣으면 네바다 차트 변환, 와이블 적합, 수명 예측까지 한 번에 계산합니다.</p>
+
+<div class="flow" id="flow"></div>
+
+<section class="card" id="s1">
+  <h2><span class="num">1</span>로우데이터 입력</h2>
+  <h3>① 차량 판매량 (판매년월, 판매대수)</h3>
+  <textarea id="tSales" spellcheck="false" placeholder="판매년월&#9;판매대수&#10;2025-12&#9;1200&#10;2026-01&#9;1100"></textarea>
+  <h3>② RO 정보 (생산일, 판매일, 수리일, 주행거리, 검토대분류, 검토중분류, 검토소분류)</h3>
+  <textarea id="tRO" spellcheck="false" placeholder="엑셀에서 헤더 포함 복사해 붙여넣기 (탭 구분)"></textarea>
+  <p class="hint">엑셀에서 표를 복사해 붙여넣거나, 파일(.xlsx / .csv)을 열면 됩니다. xlsx는 시트 두 개를 헤더로 자동 구분합니다. 날짜는 2025-12-03, 2025.12, 202512 등을 인식합니다.</p>
+  <div class="row">
+    <button class="btn" id="sample">샘플 데이터</button>
+    <label class="btn" style="flex:0 0 auto;flex-direction:row;color:var(--ink);font-size:13.5px;cursor:pointer">파일 열기<input id="file" type="file" multiple accept=".xlsx,.xls,.csv,.txt,.tsv" style="display:none"></label>
+    <span class="small" id="fstat" style="align-self:center"></span>
+  </div>
+
+  <h3>③ 분석 조건</h3>
+  <div class="row">
+    <label>분석 기준(네바다 행)
+      <select id="mode"><option value="time">수리년월 (경과 개월)</option><option value="km">주행거리 (km)</option></select></label>
+    <label>관측 종료월 <input id="cut" placeholder="자동"></label>
+    <label class="kmonly hide">주행거리 구간 폭(km)<input id="band" type="number" min="100" step="100" value="2000"></label>
+    <label class="kmonly hide">월평균 주행거리(km/월)<input id="kpm" type="number" min="10" step="50" value="1000"></label>
+  </div>
+  <div class="row">
+    <label>검토 대분류<select id="f1"></select></label>
+    <label>검토 중분류<select id="f2"></select></label>
+    <label>검토 소분류<select id="f3"></select></label>
+  </div>
+  <div class="row">
+    <label><span id="wlab">보증기간(개월)</span><input id="warr" type="number" min="1" step="1" value="12"></label>
+    <label>예측 기간(개월)<input id="pred" type="number" min="1" step="1" value="3"></label>
+    <button class="btn pri" id="go" style="flex:0 0 auto;align-self:flex-end">분석 실행</button>
+  </div>
+  <div id="warns"></div>
+</section>
+
+<section class="card" id="s2">
+  <h2><span class="num">2</span>네바다 차트</h2>
+  <p class="hint" id="nhint"></p>
+  <div class="tw" id="nevada"></div>
+</section>
+
+<section class="card" id="s3">
+  <h2><span class="num">3</span>와이블 입력 데이터로 변환</h2>
+  <p class="hint">같은 경과 시점끼리 합산합니다. 고장 = 해당 구간에 발생한 수, 중도절단 = 아직 고장 나지 않은 판매 차량(관측 종료 시점 기준).</p>
+  <div class="tw" id="wdata"></div>
+  <div class="row"><button class="btn" id="copy">표 복사 (Minitab·엑셀용)</button><span class="small" id="copied" style="align-self:center"></span></div>
+</section>
+
+<section class="card" id="s4">
+  <h2><span class="num">4</span>와이블 적합 결과</h2>
+  <div id="result"></div>
+</section>
+
+<section class="card" id="s5">
+  <h2><span class="num">5</span>와이블 확률지</h2>
+  <div id="plot"></div>
+  <div class="legend"><span><i style="border-color:var(--acc)"></i>MLE 적합선</span><span><i style="border-color:var(--acc2);border-top-style:dashed"></i>순위회귀선</span><span>● 중앙순위 점(중도절단 보정)</span></div>
+</section>
+
+<section class="card" id="s6">
+  <h2><span class="num">6</span>해석 · 예측</h2>
+  <div id="interp"></div>
+</section>
+
+<p class="small">방법: 구간(군집) 데이터에 대한 최우도법(2-모수 와이블), 점은 Johnson 보정 순위 + Benard 중앙순위. 신뢰구간은 로그 척도 Wald 95%. 주행거리 기준의 중도절단 주행거리는 (관측 개월 × 입력한 월평균 주행거리)로 가정합니다. 참고용 분석이며 중요한 판단은 전문 소프트웨어 결과와 교차 확인하세요.</p>
+</div>
+
+<script>
+//CORE_START
+function toYMD(v){
+  if(v==null||v==='') return null;
+  if(v instanceof Date) return {y:v.getFullYear(),m:v.getMonth()+1,d:v.getDate()};
+  var serial=null;
+  if(typeof v==='number'){
+    if(v>20000&&v<80000) serial=v;
+    else{
+      var s0=String(Math.round(v));
+      if(/^\d{6}$/.test(s0)||/^\d{8}$/.test(s0)) v=s0; else return null;
+    }
+  }else{
+    v=String(v).trim();
+    if(/^\d{5}$/.test(v)&&Number(v)>20000&&Number(v)<80000) serial=Number(v);
+  }
+  if(serial!==null){
+    var dt=new Date(Math.round((serial-25569)*86400000));
+    return {y:dt.getUTCFullYear(),m:dt.getUTCMonth()+1,d:dt.getUTCDate()};
+  }
+  var m=String(v).match(/^(\d{4})\s*(?:[-./년]|)\s*(\d{1,2})(?:\s*[-./월]?\s*(\d{1,2}))?/);
+  if(!m) return null;
+  var y=+m[1],mo=+m[2];
+  if(y<1990||y>2100||mo<1||mo>12) return null;
+  return {y:y,m:mo,d:m[3]?+m[3]:1};
+}
+function ymOf(v){var d=toYMD(v);return d?d.y*12+d.m-1:NaN;}
+function ymLabel(i){var y=Math.floor(i/12),m=i%12+1;return y+'-'+(m<10?'0':'')+m;}
+function num(v){
+  if(typeof v==='number') return v;
+  var s=String(v==null?'':v).replace(/[,\s]/g,'').replace(/km$/i,'');
+  var x=Number(s);
+  return s!==''&&isFinite(x)?x:NaN;
+}
+function textToRows(text){
+  return String(text).split(/\r?\n/).filter(function(l){return l.trim()!=='';}).map(function(l){
+    var t=l.indexOf('\t')>=0?l.split('\t'):l.split(',');
+    return t.map(function(s){return s.trim().replace(/^"|"$/g,'');});
+  });
+}
+function parseSales(rows){
+  var map=new Map(),skipped=0,mi=0,qi=1;
+  if(rows.length&&!isFinite(ymOf(rows[0][0]))){
+    rows[0].forEach(function(h,i){
+      if(/대수|수량|판매량/.test(String(h))) qi=i;
+      else if(/년월|월|일/.test(String(h))) mi=i;
+    });
+  }
+  rows.forEach(function(r){
+    var ym=ymOf(r[mi]),q=num(r[qi]);
+    if(!isFinite(ym)||!(q>0)){skipped++;return;}
+    map.set(ym,(map.get(ym)||0)+q);
+  });
+  return {map:map,skipped:skipped};
+}
+function parseRO(rows){
+  var idx={prod:0,sale:1,repair:2,km:3,c1:4,c2:5,c3:6};
+  if(rows.length&&/수리|판매|생산|주행/.test(rows[0].join('|'))&&!isFinite(ymOf(rows[0][2]))){
+    rows[0].forEach(function(h,i){
+      h=String(h);
+      if(/대분류/.test(h)) idx.c1=i; else if(/중분류/.test(h)) idx.c2=i; else if(/소분류/.test(h)) idx.c3=i;
+      else if(/생산/.test(h)) idx.prod=i; else if(/판매/.test(h)) idx.sale=i;
+      else if(/수리/.test(h)) idx.repair=i; else if(/주행/.test(h)) idx.km=i;
+    });
+  }
+  var recs=[],skipped=0,hdr=rows.length&&/수리|판매|생산|주행/.test(rows[0].join('|'))&&!isFinite(ymOf(rows[0][2]));
+  rows.forEach(function(r,ri){
+    if(ri===0&&hdr) return;
+    var sale=ymOf(r[idx.sale]),rep=ymOf(r[idx.repair]);
+    if(!isFinite(sale)||!isFinite(rep)){skipped++;return;}
+    recs.push({prod:ymOf(r[idx.prod]),sale:sale,repair:rep,km:num(r[idx.km]),
+      c1:String(r[idx.c1]==null?'':r[idx.c1]).trim(),c2:String(r[idx.c2]==null?'':r[idx.c2]).trim(),c3:String(r[idx.c3]==null?'':r[idx.c3]).trim()});
+  });
+  return {recs:recs,skipped:skipped};
+}
+function autoCutoff(sales,recs){
+  var mx=-Infinity;
+  sales.forEach(function(q,s){if(s>mx) mx=s;});
+  recs.forEach(function(r){if(r.repair>mx) mx=r.repair;});
+  return mx;
+}
+function buildChart(sales,recs,o){
+  var warn=[],drop={noSales:0,neg:0,afterCut:0,noKm:0,filtered:0};
+  var C=o.cutoff,months=[];
+  sales.forEach(function(q,s){
+    if(s>C) warn.push(ymLabel(s)+' 판매분은 관측 종료월('+ymLabel(C)+') 이후라 제외했습니다.');
+    else months.push(s);
+  });
+  months.sort(function(a,b){return a-b;});
+  var set={};months.forEach(function(s){set[s]=true;});
+  var cells=new Map(),fail=new Map(),fbs=new Map(),maxK=1,used=0;
+  recs.forEach(function(r){
+    if(o.f1&&r.c1!==o.f1){drop.filtered++;return;}
+    if(o.f2&&r.c2!==o.f2){drop.filtered++;return;}
+    if(o.f3&&r.c3!==o.f3){drop.filtered++;return;}
+    if(!set[r.sale]){drop.noSales++;return;}
+    var e=r.repair-r.sale;
+    if(e<0){drop.neg++;return;}
+    if(r.repair>C){drop.afterCut++;return;}
+    var rk,k;
+    if(o.mode==='time'){rk=r.repair;k=e+1;}
+    else{
+      if(!(r.km>=0)){drop.noKm++;return;}
+      k=Math.max(1,Math.ceil(r.km/o.band));rk=k;
+    }
+    var key=r.sale+'|'+rk;
+    cells.set(key,(cells.get(key)||0)+1);
+    fail.set(k,(fail.get(k)||0)+1);
+    fbs.set(r.sale,(fbs.get(r.sale)||0)+1);
+    if(k>maxK) maxK=k;
+    used++;
+  });
+  var rowKeys=[],i;
+  if(months.length){
+    if(o.mode==='time'){for(i=months[0];i<=C;i++) rowKeys.push(i);}
+    else{for(i=1;i<=maxK;i++) rowKeys.push(i);}
+  }
+  var rows=[],susp=new Map(),maxAge=0;
+  months.forEach(function(s){
+    var ship=sales.get(s),tf=fbs.get(s)||0,rem=ship-tf;
+    if(rem<0){warn.push(ymLabel(s)+': 고장 합계가 판매대수보다 큽니다. 중도절단을 0으로 처리했습니다.');rem=0;}
+    var w=C-s+1,age=o.mode==='time'?w:(w*o.kmPerMonth)/o.band;
+    rows.push({label:ymLabel(s),s:s,ship:ship,tf:tf,rem:rem,w:w,age:age});
+    if(rem>0) susp.set(age,(susp.get(age)||0)+rem);
+    if(age>maxAge) maxAge=age;
+  });
+  return {mode:o.mode,C:C,rows:rows,rowKeys:rowKeys,cells:cells,fail:fail,susp:susp,warn:warn,drop:drop,used:used,maxAge:maxAge,band:o.band,kpm:o.kmPerMonth};
+}
+function negLL(a,b,F,S){
+  if(a<-4||a>4||b<-6||b>16) return 1e12;
+  var beta=Math.exp(a),eta=Math.exp(b),ll=0,i;
+  for(i=0;i<F.length;i++){
+    var k=F[i][0],d=F[i][1];
+    var h0=Math.pow((k-1)/eta,beta),h1=Math.pow(k/eta,beta);
+    var q=-Math.expm1(-(h1-h0));
+    if(!(q>0)) return 1e12;
+    ll+=d*(-h0+Math.log(q));
+  }
+  for(i=0;i<S.length;i++) ll-=S[i][1]*Math.pow(S[i][0]/eta,beta);
+  return isFinite(ll)?-ll:1e12;
+}
+function nelder(f,x0,step,iter){
+  var pts=[x0,[x0[0]+step,x0[1]],[x0[0],x0[1]+step]].map(function(p){return {p:p,v:f(p)};});
+  for(var it=0;it<iter;it++){
+    pts.sort(function(a,b){return a.v-b.v;});
+    var b=pts[0],m=pts[1],w=pts[2];
+    if(it>20&&Math.abs(w.v-b.v)<1e-12) break;
+    var c=[(b.p[0]+m.p[0])/2,(b.p[1]+m.p[1])/2];
+    var r=[2*c[0]-w.p[0],2*c[1]-w.p[1]],fr=f(r);
+    if(fr<b.v){
+      var e=[3*c[0]-2*w.p[0],3*c[1]-2*w.p[1]],fe=f(e);
+      pts[2]=fe<fr?{p:e,v:fe}:{p:r,v:fr};
+    }else if(fr<m.v){pts[2]={p:r,v:fr};}
+    else{
+      var k=fr<w.v?[c[0]+0.5*(r[0]-c[0]),c[1]+0.5*(r[1]-c[1])]:[c[0]+0.5*(w.p[0]-c[0]),c[1]+0.5*(w.p[1]-c[1])];
+      var fk=f(k);
+      if(fk<Math.min(fr,w.v)) pts[2]={p:k,v:fk};
+      else{
+        var p1=[b.p[0]+0.5*(m.p[0]-b.p[0]),b.p[1]+0.5*(m.p[1]-b.p[1])];
+        var p2=[b.p[0]+0.5*(w.p[0]-b.p[0]),b.p[1]+0.5*(w.p[1]-b.p[1])];
+        pts[1]={p:p1,v:f(p1)};pts[2]={p:p2,v:f(p2)};
+      }
+    }
+  }
+  pts.sort(function(a,b){return a.v-b.v;});
+  return pts[0];
+}
+function rankRegression(fail,susp){
+  var set={};fail.forEach(function(v,k){set[k]=1;});susp.forEach(function(v,k){set[k]=1;});
+  var times=Object.keys(set).map(Number).sort(function(a,b){return a-b;});
+  var N=0;fail.forEach(function(v){N+=v;});susp.forEach(function(v){N+=v;});
+  var pos=0,prev=0,pts=[];
+  times.forEach(function(t){
+    var d=fail.get(t)||0,s=susp.get(t)||0;
+    for(var i=0;i<d;i++){var rr=N-pos;prev=prev+(N+1-prev)/(1+rr);pos++;}
+    if(d>0) pts.push({t:t,F:(prev-0.3)/(N+0.4)});
+    pos+=s;
+  });
+  var out={pts:pts,beta:NaN,eta:NaN,r2:NaN};
+  if(pts.length>=2){
+    var xs=pts.map(function(p){return Math.log(p.t);}),ys=pts.map(function(p){return Math.log(-Math.log(1-p.F));});
+    var n=xs.length,mx=xs.reduce(function(a,b){return a+b;},0)/n,my=ys.reduce(function(a,b){return a+b;},0)/n;
+    var sxx=0,sxy=0,syy=0;
+    for(var i=0;i<n;i++){sxx+=(xs[i]-mx)*(xs[i]-mx);sxy+=(xs[i]-mx)*(ys[i]-my);syy+=(ys[i]-my)*(ys[i]-my);}
+    if(sxx>0){
+      var m=sxy/sxx,c=my-m*mx;
+      out.beta=m;out.eta=Math.exp(-c/m);out.r2=syy>0?sxy*sxy/(sxx*syy):1;
+    }
+  }
+  return out;
+}
+function gammaFn(z){
+  var g=7,c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if(z<0.5) return Math.PI/(Math.sin(Math.PI*z)*gammaFn(1-z));
+  z-=1;var x=c[0];
+  for(var i=1;i<g+2;i++) x+=c[i]/(z+i);
+  var t=z+g+0.5;
+  return Math.sqrt(2*Math.PI)*Math.pow(t,z+0.5)*Math.exp(-t)*x;
+}
+function cdf(t,beta,eta){return 1-Math.exp(-Math.pow(t/eta,beta));}
+function quant(p,beta,eta){return eta*Math.pow(-Math.log(1-p),1/beta);}
+function fitWeibull(fail,susp){
+  var F=[],S=[],totalF=0;
+  fail.forEach(function(d,k){F.push([k,d]);totalF+=d;});
+  susp.forEach(function(s,c){S.push([c,s]);});
+  if(F.length<2) return {error:totalF<1?'고장 데이터가 없습니다. 분류 필터나 관측 종료월을 확인하세요.':'서로 다른 경과 시점의 고장이 최소 2개 필요합니다.'};
+  var rr=rankRegression(fail,susp);
+  var maxT=Math.max.apply(null,F.map(function(x){return x[0];}).concat(S.map(function(x){return x[0];})));
+  var x0=[0,Math.log(maxT*3)];
+  if(rr.beta>0.1&&rr.beta<20&&isFinite(rr.eta)&&rr.eta>0) x0=[Math.log(rr.beta),Math.log(rr.eta)];
+  var f=function(p){return negLL(p[0],p[1],F,S);};
+  var best=nelder(f,x0,0.5,2000);
+  for(var i=0;i<4;i++){var nb=nelder(f,best.p,0.2,2000);if(nb.v<best.v-1e-10) best=nb;else break;}
+  var a=best.p[0],b=best.p[1],beta=Math.exp(a),eta=Math.exp(b);
+  var h=5e-3,f0=best.v;
+  var fxx=(f([a+h,b])-2*f0+f([a-h,b]))/(h*h);
+  var fyy=(f([a,b+h])-2*f0+f([a,b-h]))/(h*h);
+  var fxy=(f([a+h,b+h])-f([a+h,b-h])-f([a-h,b+h])+f([a-h,b-h]))/(4*h*h);
+  var det=fxx*fyy-fxy*fxy,cov=null;
+  if(det>0&&fxx>0) cov={aa:fyy/det,bb:fxx/det,ab:-fxy/det};
+  var z=1.959964,out={beta:beta,eta:eta,rr:rr,cov:cov,nll:best.v,totalF:totalF,atBound:(Math.abs(a)>3.95||b<-5.9||b>15.9)};
+  if(cov){
+    var sa=Math.sqrt(cov.aa),sb=Math.sqrt(cov.bb);
+    out.betaCI=[Math.exp(a-z*sa),Math.exp(a+z*sa)];
+    out.etaCI=[Math.exp(b-z*sb),Math.exp(b+z*sb)];
+    var L=Math.log(-Math.log(0.9)),ga=-Math.exp(-a)*L,gb=1;
+    var v=ga*ga*cov.aa+gb*gb*cov.bb+2*ga*gb*cov.ab;
+    if(v>0){var s=Math.sqrt(v),lt=b+Math.exp(-a)*L;out.b10CI=[Math.exp(lt-z*s),Math.exp(lt+z*s)];}
+  }
+  out.b10=quant(0.1,beta,eta);
+  out.b50=quant(0.5,beta,eta);
+  out.mttf=eta*gammaFn(1+1/beta);
+  return out;
+}
+function predictExtra(rows,beta,eta,m){
+  var tot=0;
+  rows.forEach(function(r){
+    if(r.rem<=0) return;
+    var h0=Math.pow(r.age/eta,beta),h1=Math.pow((r.age+m)/eta,beta);
+    tot+=r.rem*(1-Math.exp(-(h1-h0)));
+  });
+  return tot;
+}
+//CORE_END
+
+/* ---------- UI ---------- */
+var $=function(id){return document.getElementById(id);};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function nf(x){return isFinite(x)?Math.round(x).toLocaleString('ko-KR'):'-';}
+function fx(x,d){
+  if(!isFinite(x)) return '-';
+  d=d==null?2:d;
+  if(Math.abs(x)>=1000) return Math.round(x).toLocaleString('ko-KR');
+  if(Math.abs(x)>=100) return x.toFixed(1);
+  return x.toFixed(d);
+}
+function pct(x){
+  if(!isFinite(x)) return '-';
+  var p=x*100;
+  if(p>=10) return p.toFixed(1)+'%';
+  if(p>=1) return p.toFixed(2)+'%';
+  return p.toFixed(3)+'%';
+}
+var src={sales:[],ro:[]},cache={sales:null,ro:null},lastTSV='';
+function rowsToText(rows){return rows.map(function(r){return r.join('\t');}).join('\n');}
+function sampleData(){
+  var seed=11;
+  function rnd(){seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;}
+  function gauss(){return Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(2*Math.PI*rnd());}
+  function ds(y,m,d){var dt=new Date(y,m-1,d);return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');}
+  var beta=1.8,eta=40,N=12,ships=[1200,1100,1350,1000,1250,1400,1150,1300,1500,1250,1100,1350];
+  var base=2025*12+11;
+  var sales=[['판매년월','판매대수']],ro=[['생산일','판매일','수리일','주행거리','검토대분류','검토중분류','검토소분류']];
+  var cls=[['엔진','오일계통','오일누유',0.3],['엔진','냉각계통','워터펌프',0.2],['전장','센서','O2센서',0.2],['섀시','서스펜션','쇼크업소버',0.15],['전장','램프','헤드램프',0.15]];
+  for(var r=0;r<N;r++){
+    var s=base+r,sy=Math.floor(s/12),sm=s%12+1,age=N-r;
+    sales.push([sy+'-'+String(sm).padStart(2,'0'),ships[r]]);
+    for(var k=1;k<=age;k++){
+      var p=Math.exp(-Math.pow((k-1)/eta,beta))-Math.exp(-Math.pow(k/eta,beta)),mean=ships[r]*p;
+      var d=Math.max(0,Math.round(mean+Math.sqrt(mean)*gauss()*0.8));
+      for(var i=0;i<d;i++){
+        var sd=1+Math.floor(rnd()*28),rs=s+k-1,ry=Math.floor(rs/12),rm=rs%12+1,rd=1+Math.floor(rnd()*28);
+        var km=Math.round(((k-1)+rnd())*1100*(0.6+0.8*rnd())),u=rnd(),acc=0,c=cls[0];
+        for(var j=0;j<cls.length;j++){acc+=cls[j][3];if(u<=acc){c=cls[j];break;}}
+        ro.push([ds(sy,sm,sd-20-Math.floor(rnd()*40)),ds(sy,sm,sd),ds(ry,rm,rd),km,c[0],c[1],c[2]]);
+      }
+    }
+  }
+  return {sales:sales,ro:ro};
+}
+function getSales(){if(!cache.sales) cache.sales=parseSales(src.sales);return cache.sales;}
+function getRO(){if(!cache.ro) cache.ro=parseRO(src.ro);return cache.ro;}
+function setSel(id,vals,cur){
+  var h='<option value="">전체</option>'+vals.map(function(v){return '<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(v||'(빈 값)')+'</option>';}).join('');
+  $(id).innerHTML=h;
+  if(vals.indexOf(cur)<0) $(id).value='';
+}
+function uniq(a){var m={};a.forEach(function(v){m[v]=1;});return Object.keys(m).sort();}
+function refreshFilters(){
+  var recs=getRO().recs,f1=$('f1').value,f2=$('f2').value,f3=$('f3').value;
+  setSel('f1',uniq(recs.map(function(r){return r.c1;})),f1);f1=$('f1').value;
+  var r2=recs.filter(function(r){return !f1||r.c1===f1;});
+  setSel('f2',uniq(r2.map(function(r){return r.c2;})),f2);f2=$('f2').value;
+  var r3=r2.filter(function(r){return !f2||r.c2===f2;});
+  setSel('f3',uniq(r3.map(function(r){return r.c3;})),f3);
+}
+function bandLabel(k,B){return (B*(k-1)).toLocaleString('ko-KR')+'~'+(B*k).toLocaleString('ko-KR');}
+function renderNevada(ch){
+  var time=ch.mode==='time',cols=ch.rows;
+  if(!cols.length){$('nevada').innerHTML='';return;}
+  var keys=ch.rowKeys,tot=0,tf=0,tr=0,colTot={};
+  cols.forEach(function(c){tot+=c.ship;tf+=c.tf;tr+=c.rem;});
+  var h='<table><thead><tr><th>'+(time?'판매년월 \\ 수리년월':'판매년월 \\ 주행거리(km)')+'</th><th>판매대수</th>';
+  keys.forEach(function(k){h+='<th>'+(time?ymLabel(k):bandLabel(k,ch.band))+'</th>';});
+  h+='<th>누적고장</th><th>중도절단</th><th>불량률</th><th>'+(time?'관측(개월)':'가정(km)')+'</th></tr></thead><tbody>';
+  cols.forEach(function(c){
+    h+='<tr><td>'+c.label+'</td><td><b>'+nf(c.ship)+'</b></td>';
+    keys.forEach(function(k){
+      if(time&&k<c.s){h+='<td class="na"></td>';return;}
+      var v=ch.cells.get(c.s+'|'+k)||0;
+      colTot[k]=(colTot[k]||0)+v;
+      if(!time&&v===0&&(k-1)>=c.age){h+='<td class="na"></td>';return;}
+      h+='<td class="'+(v>0?'hit':'z')+'">'+(v>0?nf(v):'·')+'</td>';
+    });
+    h+='<td>'+nf(c.tf)+'</td><td>'+nf(c.rem)+'</td><td>'+pct(c.tf/c.ship)+'</td><td>'+(time?c.w:nf(c.w*ch.kpm))+'</td></tr>';
+  });
+  h+='<tr class="sum"><td>합계</td><td>'+nf(tot)+'</td>';
+  keys.forEach(function(k){h+='<td>'+(colTot[k]?nf(colTot[k]):'·')+'</td>';});
+  h+='<td>'+nf(tf)+'</td><td>'+nf(tr)+'</td><td>'+pct(tf/tot)+'</td><td></td></tr></tbody></table>';
+  $('nevada').innerHTML=h;
+}
+function renderWdata(ch,u,unit){
+  var set={};ch.fail.forEach(function(v,k){set[k]=1;});ch.susp.forEach(function(v,k){set[k]=1;});
+  var ts=Object.keys(set).map(Number).sort(function(a,b){return a-b;});
+  var h='<table><thead><tr><th>'+(ch.mode==='time'?'경과(개월)':'주행거리 상한(km)')+'</th><th>고장 수</th><th>중도절단 수</th></tr></thead><tbody>';
+  lastTSV=(ch.mode==='time'?'경과(개월)':'주행거리(km)')+'\t고장\t중도절단\n';
+  ts.forEach(function(t){
+    var f=ch.fail.get(t)||0,s=ch.susp.get(t)||0,lab=ch.mode==='time'?String(t):String(Math.round(t*u));
+    h+='<tr><td>'+lab+'</td><td>'+(f?nf(f):'·')+'</td><td>'+(s?nf(s):'·')+'</td></tr>';
+    lastTSV+=lab+'\t'+f+'\t'+s+'\n';
+  });
+  h+='</tbody></table>';
+  $('wdata').innerHTML=h;
+}
+function statBox(k,v,c){return '<div class="stat"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(c?'<div class="c">'+c+'</div>':'')+'</div>';}
+function ci(a,u){return a?('95% CI '+fx(a[0]*u)+' ~ '+fx(a[1]*u)):'';}
+function renderResult(ch,fit,o){
+  var u=o.u,unit=esc(o.unit);
+  if(fit.error){$('result').innerHTML='<div class="warn">'+esc(fit.error)+'</div>';return;}
+  var Fw=cdf(o.W/u,fit.beta,fit.eta),extra=predictExtra(ch.rows,fit.beta,fit.eta,o.mUnits);
+  var rem=ch.rows.reduce(function(a,r){return a+r.rem;},0);
+  var wlab=o.mode==='time'?o.W+'개월':nf(o.W)+'km';
+  var h='<div class="grid">'+
+    statBox('형상모수 β',fx(fit.beta),fit.betaCI?'95% CI '+fx(fit.betaCI[0])+' ~ '+fx(fit.betaCI[1]):'')+
+    statBox('척도모수 η ('+unit+')',fx(fit.eta*u),ci(fit.etaCI,u))+
+    statBox('B10 수명 ('+unit+')',fx(fit.b10*u),ci(fit.b10CI,u))+
+    statBox('보증 '+wlab+' 누적불량률',pct(Fw),'F('+wlab+')')+
+    statBox('향후 '+o.M+'개월 추가 고장',nf(extra)+'건','잔존 '+nf(rem)+'대 대상')+
+    statBox('평균수명 MTTF ('+unit+')',fx(fit.mttf*u),'η·Γ(1+1/β)')+
+  '</div>';
+  h+='<div class="tw" style="margin-top:10px"><table><thead><tr><th>방법</th><th>β</th><th>η ('+unit+')</th><th>R²</th></tr></thead><tbody>'+
+    '<tr><td>MLE (주 결과)</td><td>'+fx(fit.beta)+'</td><td>'+fx(fit.eta*u)+'</td><td>-</td></tr>'+
+    '<tr><td>순위회귀(참고)</td><td>'+fx(fit.rr.beta)+'</td><td>'+fx(fit.rr.eta*u)+'</td><td>'+(isFinite(fit.rr.r2)?fit.rr.r2.toFixed(3):'-')+'</td></tr></tbody></table></div>';
+  $('result').innerHTML=h;
+}
+function niceTicks(lo,hi){
+  var out=[],d0=Math.floor(Math.log10(lo)),d1=Math.ceil(Math.log10(hi));
+  for(var d=d0;d<=d1;d++){[1,2,5].forEach(function(m){var t=m*Math.pow(10,d);if(t>=lo&&t<=hi) out.push(t);});}
+  return out;
+}
+function renderPlot(ch,fit,o){
+  var u=o.u,rr=rankRegression(ch.fail,ch.susp),pts=rr.pts;
+  if(fit.error||!pts.length){$('plot').innerHTML='<div class="small">적합 결과가 있으면 확률지가 표시됩니다.</div>';return;}
+  var W=640,H=380,mg={l:52,r:14,t:12,b:46},pw=W-mg.l-mg.r,ph=H-mg.t-mg.b;
+  var tlo=0.5,thi=Math.min(Math.max(ch.maxAge*2,fit.eta*1.5),ch.maxAge*100);
+  var yv=function(F){return Math.log(-Math.log(1-F));};
+  var py=pts.map(function(p){return yv(p.F);});
+  var ymin=Math.max(-11,Math.min(Math.min.apply(null,py)-1,fit.beta*(Math.log(1)-Math.log(fit.eta))-0.3)),
+      ymax=Math.min(1.93,Math.max(1.0,Math.max.apply(null,py)+0.9));
+  if(ymin>-3) ymin=-3;
+  var X=function(t){return mg.l+(Math.log(t)-Math.log(tlo))/(Math.log(thi)-Math.log(tlo))*pw;};
+  var Y=function(v){return mg.t+(ymax-v)/(ymax-ymin)*ph;};
+  var s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="와이블 확률지"><defs><clipPath id="cp"><rect x="'+mg.l+'" y="'+mg.t+'" width="'+pw+'" height="'+ph+'"/></clipPath></defs>';
+  niceTicks(tlo*u,thi*u).forEach(function(tv){
+    var t=tv/u;
+    s+='<line class="grd" x1="'+X(t)+'" x2="'+X(t)+'" y1="'+mg.t+'" y2="'+(mg.t+ph)+'"/><text x="'+X(t)+'" y="'+(mg.t+ph+15)+'" text-anchor="middle">'+(tv>=1000?tv.toLocaleString('ko-KR'):tv)+'</text>';
+  });
+  [0.0001,0.0005,0.001,0.005,0.01,0.02,0.05,0.1,0.2,0.3,0.5,0.632,0.8,0.9,0.95,0.99,0.999].forEach(function(p){
+    var v=yv(p);if(v<ymin||v>ymax) return;
+    var lab=(p*100);lab=(lab<1?lab.toFixed(2).replace(/0+$/,'').replace(/\.$/,''):lab>=99?lab:(p===0.632?'63.2':String(lab)));
+    s+='<line class="grd" x1="'+mg.l+'" x2="'+(mg.l+pw)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(mg.l-6)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+lab+'</text>';
+  });
+  s+='<g clip-path="url(#cp)">';
+  var line=function(beta,eta,col,dash){
+    var y1=beta*(Math.log(tlo)-Math.log(eta)),y2=beta*(Math.log(thi)-Math.log(eta));
+    return '<line x1="'+X(tlo)+'" y1="'+Y(y1)+'" x2="'+X(thi)+'" y2="'+Y(y2)+'" stroke="'+col+'" stroke-width="2.4" '+(dash?'stroke-dasharray="6 4" ':'')+'/>';
+  };
+  if(isFinite(rr.beta)&&rr.beta>0) s+=line(rr.beta,rr.eta,'var(--acc2)',true);
+  s+=line(fit.beta,fit.eta,'var(--acc)',false);
+  pts.forEach(function(p,i){s+='<circle cx="'+X(p.t)+'" cy="'+Y(py[i])+'" r="4.2" fill="var(--card)" stroke="var(--ink)" stroke-width="1.6"/>';});
+  s+='</g><rect x="'+mg.l+'" y="'+mg.t+'" width="'+pw+'" height="'+ph+'" fill="none" stroke="var(--line)"/>';
+  s+='<text class="axt" x="'+(mg.l+pw/2)+'" y="'+(H-6)+'" text-anchor="middle">'+(o.mode==='time'?'경과 시간 (개월, 로그)':'주행거리 (km, 로그)')+'</text>';
+  s+='<text class="axt" transform="translate(13 '+(mg.t+ph/2)+') rotate(-90)" text-anchor="middle">누적 불량률 F(t) %</text></svg>';
+  $('plot').innerHTML=s;
+}
+function renderInterp(ch,fit,o){
+  if(fit.error){$('interp').innerHTML='';return;}
+  var li=[],b=fit.beta,u=o.u,unit=esc(o.unit),shape;
+  if(fit.betaCI){
+    if(fit.betaCI[1]<1) shape='<b>초기고장형</b>(β<1): 시간(주행)이 지날수록 고장률이 감소합니다. 공정·부품 초기불량, 출하검사 강화를 먼저 점검하세요.';
+    else if(fit.betaCI[0]>1) shape='<b>마모고장형</b>(β>1): 시간(주행)이 지날수록 고장률이 증가합니다. 열화·피로·마모 원인을 찾고 예방정비 주기를 검토하세요.';
+    else shape='<b>우발고장형에 가까움</b>: β의 95% 신뢰구간이 1을 포함해 고장률 증가/감소를 단정하기 어렵습니다.';
+  }else shape=(b<0.9?'<b>초기고장형 경향</b>(β<1)':b>1.1?'<b>마모고장형 경향</b>(β>1)':'<b>우발고장형 경향</b>(β≈1)')+' (신뢰구간 계산 불가)';
+  li.push('β = '+fx(b)+' → '+shape);
+  li.push('B10 수명은 '+fx(fit.b10*u)+unit+'입니다. 제품의 10%가 이 시점까지 고장 나는 것으로 추정됩니다.');
+  var Fw=cdf(o.W/u,fit.beta,fit.eta),wlab=o.mode==='time'?o.W+'개월':nf(o.W)+'km';
+  var over=o.W/u>ch.maxAge;
+  li.push('보증 '+wlab+' 시점 누적불량률은 약 '+pct(Fw)+'입니다.'+(over?' <b>관측 범위를 넘는 외삽</b>이라 불확실성이 큽니다.':''));
+  if(isFinite(fit.rr.beta)&&Math.abs(fit.rr.beta-b)/b>0.25) li.push('MLE와 순위회귀의 β 차이가 큽니다. 점이 직선에서 벗어나면 고장모드가 섞였거나(검토 분류로 나눠 분석), 위치모수가 있는 3-모수 와이블을 검토하세요.');
+  var w=[];
+  if(fit.totalF<10) w.push('고장 수가 '+nf(fit.totalF)+'건으로 적어 추정 정밀도가 낮습니다(신뢰구간 참고).');
+  if(fit.atBound) w.push('추정값이 탐색 한계에 닿았습니다. 입력 데이터와 분석 조건을 다시 확인하세요.');
+  if(o.mode==='km') w.push('주행거리 기준의 중도절단은 월평균 '+nf(ch.kpm)+'km/월 가정입니다. 이 값이 실제와 다르면 결과가 크게 달라질 수 있습니다.');
+  w.push('RO 접수 지연이 있으면 최근 판매월의 고장이 과소 집계되어 불량률이 낮게 나옵니다.');
+  $('interp').innerHTML='<ul class="interp" style="padding-left:18px;margin:0">'+li.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul>'+w.map(function(x){return '<div class="warn">'+esc(x)+'</div>';}).join('');
+}
+function clearOut(){['nevada','wdata','result','plot','interp'].forEach(function(id){$(id).innerHTML='';});}
+function run(){
+  var mode=$('mode').value,km=mode==='km';
+  document.querySelectorAll('.kmonly').forEach(function(e){e.classList.toggle('hide',!km);});
+  $('wlab').textContent=km?'보증 주행거리(km)':'보증기간(개월)';
+  var sp=getSales(),rp=getRO();
+  var sInfo=sp.map.size+'개월 판매량 · RO '+nf(rp.recs.length)+'건';
+  $('fstat').textContent=(src.sales.length||src.ro.length)?sInfo:'';
+  if(!sp.map.size||!rp.recs.length){
+    $('warns').innerHTML='<div class="info">차량 판매량 표와 RO 정보 표를 모두 넣으면 분석이 시작됩니다. 샘플 데이터로 먼저 확인해 보세요.</div>';
+    clearOut();return;
+  }
+  var auto=autoCutoff(sp.map,rp.recs);
+  $('cut').placeholder=ymLabel(auto)+' (자동)';
+  var cutTxt=$('cut').value.trim(),cut=cutTxt?ymOf(cutTxt):auto,warns=[];
+  if(!isFinite(cut)){cut=auto;warns.push('관측 종료월 형식이 올바르지 않아 자동값('+ymLabel(auto)+')을 사용합니다. 예: 2026-11');}
+  var band=Math.max(100,Number($('band').value)||2000),kpm=Number($('kpm').value)||0;
+  if(km&&!(kpm>0)){$('warns').innerHTML='<div class="warn">월평균 주행거리(km/월)를 입력하세요.</div>';clearOut();return;}
+  var o={mode:mode,cutoff:cut,band:band,kmPerMonth:kpm,f1:$('f1').value,f2:$('f2').value,f3:$('f3').value};
+  var ch=buildChart(sp.map,rp.recs,o);
+  var W=Math.max(1,Number($('warr').value)||(km?20000:12)),M=Math.max(1,Number($('pred').value)||3);
+  var u=km?band:1,unit=km?'km':'개월';
+  var ctx={mode:mode,u:u,unit:unit,W:W,M:M,mUnits:km?(M*kpm)/band:M};
+  var sum='분석 대상 RO '+nf(ch.used)+'건 (관측 종료월 '+ymLabel(cut)+', 판매 '+ch.rows.length+'개월)';
+  var d=ch.drop,ex=[];
+  if(d.filtered) ex.push('분류 필터 제외 '+nf(d.filtered));
+  if(d.noSales) ex.push('판매량 표에 없는 판매월 '+nf(d.noSales));
+  if(d.neg) ex.push('수리일이 판매일보다 빠름 '+nf(d.neg));
+  if(d.afterCut) ex.push('관측 종료월 이후 '+nf(d.afterCut));
+  if(d.noKm) ex.push('주행거리 없음 '+nf(d.noKm));
+  if(rp.skipped) ex.push('판매일·수리일 인식 불가 '+nf(rp.skipped));
+  var html='<div class="info">'+esc(sum)+(ex.length?'<br><span class="small">제외: '+esc(ex.join(' · '))+'</span>':'')+'</div>';
+  warns=warns.concat(ch.warn.slice(0,5));
+  if(ch.warn.length>5) warns.push('경고 '+(ch.warn.length-5)+'건 더 있음');
+  $('warns').innerHTML=html+warns.map(function(x){return '<div class="warn">'+esc(x)+'</div>';}).join('');
+  $('nhint').textContent=km?'행 = 판매년월(둘째 열 = 판매대수), 열 = 주행거리 구간. 칸 = 그 판매월 차량이 해당 구간에서 수리된 건수입니다. 빗금은 가정 주행거리 밖 구간입니다.':'행 = 판매년월(둘째 열 = 판매대수), 열 = 수리년월. 칸 = 그 판매월 차량의 해당 월 수리 건수이고, 빗금은 판매 이전(해당 없음)입니다.';
+  if(!ch.rows.length){clearOut();return;}
+  renderNevada(ch);renderWdata(ch,u,unit);
+  var fit=fitWeibull(ch.fail,ch.susp);
+  renderResult(ch,fit,ctx);renderPlot(ch,fit,ctx);renderInterp(ch,fit,ctx);
+}
+function setSrc(kind,rows,preview){
+  src[kind]=rows;cache[kind]=null;
+  var id=kind==='sales'?'tSales':'tRO';
+  $(id).value=preview?rowsToText(rows.slice(0,20))+(rows.length>20?'\n… (전체 '+nf(rows.length)+'행 불러옴)':''):rowsToText(rows);
+}
+function classify(rows){
+  var head=(rows[0]||[]).join('|');
+  if(/수리/.test(head)&&/(판매|생산|주행)/.test(head)) return 'ro';
+  if(/(대수|판매량|수량)/.test(head)) return 'sales';
+  return rows[0]&&rows[0].length>=4?'ro':'sales';
+}
+function loadScript(url){return new Promise(function(res,rej){var s=document.createElement('script');s.src=url;s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
+async function handleFiles(files){
+  var msgs=[];
+  for(var i=0;i<files.length;i++){
+    var f=files[i],name=f.name.toLowerCase(),ab=await f.arrayBuffer(),tables=[];
+    try{
+      if(/\.xlsx?$/.test(name)){
+        if(!window.XLSX) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+        var wb=XLSX.read(ab,{type:'array'});
+        wb.SheetNames.forEach(function(sn){
+          var rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''}).filter(function(r){return r.some(function(c){return c!=='';});});
+          if(rows.length) tables.push(rows);
+        });
+      }else{
+        var txt;
+        try{txt=new TextDecoder('utf-8',{fatal:true}).decode(ab);}catch(e){txt=new TextDecoder('euc-kr').decode(ab);}
+        tables.push(textToRows(txt));
+      }
+    }catch(e){msgs.push(f.name+': 읽지 못했습니다.');continue;}
+    tables.forEach(function(rows){var k=classify(rows);setSrc(k,rows,true);msgs.push((k==='ro'?'RO 정보 ':'판매량 ')+nf(rows.length)+'행');});
+  }
+  $('fstat').textContent=msgs.join(' · ');
+  refreshFilters();run();
+}
+(function init(){
+  var steps=[['s1','데이터 입력'],['s2','네바다 차트'],['s3','와이블 데이터'],['s4','적합 결과'],['s5','확률지'],['s6','해석·예측']];
+  $('flow').innerHTML=steps.map(function(s,i){return '<button data-t="'+s[0]+'"><b>'+(i+1)+'</b>'+s[1]+'</button>';}).join('');
+  $('flow').addEventListener('click',function(e){var b=e.target.closest('button');if(b) $(b.dataset.t).scrollIntoView({behavior:'smooth',block:'start'});});
+  var sd=sampleData();setSrc('sales',sd.sales,false);setSrc('ro',sd.ro,false);
+  $('sample').onclick=function(){var d=sampleData();setSrc('sales',d.sales,false);setSrc('ro',d.ro,false);$('f1').value=$('f2').value=$('f3').value='';refreshFilters();run();};
+  var tm;
+  $('tSales').addEventListener('input',function(){clearTimeout(tm);tm=setTimeout(function(){src.sales=textToRows($('tSales').value);cache.sales=null;run();},400);});
+  $('tRO').addEventListener('input',function(){clearTimeout(tm);tm=setTimeout(function(){src.ro=textToRows($('tRO').value);cache.ro=null;refreshFilters();run();},400);});
+  $('f1').addEventListener('change',function(){$('f2').value='';$('f3').value='';refreshFilters();run();});
+  $('f2').addEventListener('change',function(){$('f3').value='';refreshFilters();run();});
+  $('f3').addEventListener('change',run);
+  $('mode').addEventListener('change',function(){
+    var km=$('mode').value==='km';$('warr').value=km?20000:12;run();
+  });
+  ['cut','band','kpm','warr','pred'].forEach(function(id){$(id).addEventListener('input',function(){clearTimeout(tm);tm=setTimeout(run,300);});});
+  $('go').onclick=run;
+  $('file').addEventListener('change',function(e){if(e.target.files.length) handleFiles(Array.from(e.target.files));e.target.value='';});
+  $('copy').onclick=function(){
+    try{navigator.clipboard.writeText(lastTSV).then(function(){$('copied').textContent='복사됨';},function(){$('copied').textContent='복사 실패';});}
+    catch(e){$('copied').textContent='복사 실패';}
+  };
+  refreshFilters();run();
+})();
+</script>
+</body>
+</html>
