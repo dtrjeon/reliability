@@ -141,17 +141,35 @@ notes: list[str] = []
 if source == "샘플 데이터":
     sales_df, ro_df = make_sample()
 elif source == "파일 업로드":
-    files = st.sidebar.file_uploader("판매량·RO 파일 (.xlsx, .csv)", type=["xlsx", "xlsm", "csv", "txt", "tsv"], accept_multiple_files=True,
-                                     help="xlsx는 시트 두 개(판매량, RO)를 헤더로 자동 구분합니다. csv는 두 파일을 함께 선택하세요.")
-    for f in files or []:
+    types = ["xlsx", "xlsm", "csv", "txt", "tsv"]
+
+    def pick(f, want):
+        """업로드 파일에서 want('sales'|'ro')에 맞는 표를 고른다(엑셀 여러 시트면 헤더로 구분, 없으면 첫 시트)."""
+        tabs = read_tables(f.name, f.getvalue())
+        if not tabs:
+            return None
+        for t in tabs:
+            if rc.classify(t) == want:
+                return t
+        return tabs[0]
+
+    f_sales = st.sidebar.file_uploader("차량 판매량 파일 (판매년월, 판매대수)", type=types, key="up_sales")
+    f_ro = st.sidebar.file_uploader("RO 정보 파일 (생산일, 판매일, 수리일, 주행거리, 검토 대/중/소분류)", type=types, key="up_ro")
+    for f, want, label in ((f_sales, "sales", "차량 판매량"), (f_ro, "ro", "RO 정보")):
+        if f is None:
+            continue
         try:
-            for t in read_tables(f.name, f.getvalue()):
-                kind = rc.classify(t)
-                if kind == "ro":
-                    ro_df = t
-                else:
-                    sales_df = t
-                notes.append(f"{f.name}: {'RO 정보' if kind == 'ro' else '차량 판매량'} {len(t):,}행")
+            t = pick(f, want)
+            if t is None:
+                st.sidebar.error(f"{f.name}: 내용이 비어 있습니다")
+                continue
+            if rc.classify(t) != want:
+                st.sidebar.warning(f"{f.name}: 헤더가 {label} 형식과 달라 보입니다. 파일을 바꿔 올리지 않았는지 확인하세요.")
+            if want == "sales":
+                sales_df = t
+            else:
+                ro_df = t
+            notes.append(f"{label}: {f.name} ({len(t):,}행)")
         except Exception as e:  # noqa: BLE001
             st.sidebar.error(f"{f.name}: 읽지 못했습니다 ({e})")
 else:
@@ -165,7 +183,7 @@ else:
         ro_df = rc.text_to_frame(t_ro)
 
 if sales_df is None or ro_df is None or sales_df.empty or ro_df.empty:
-    st.info("차량 판매량 표와 RO 정보 표를 모두 넣으면 분석이 시작됩니다. 왼쪽에서 '샘플 데이터'를 고르면 바로 확인할 수 있습니다.")
+    st.info("차량 판매량과 RO 정보를 각각 넣으면 분석이 시작됩니다. 왼쪽에서 '샘플 데이터'를 고르면 바로 확인할 수 있습니다.")
     st.stop()
 
 sales, s_skip, ro, r_skip = parse_all(sales_df, ro_df)
